@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'bin/build-web-release.py'
+      - 'bin/build-web-launcher.py'
+      - 'bin/web-launcher.php'
       - 'public/**'
       - 'src/**'
       - 'database/**'
@@ -38,6 +40,7 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       PACKAGE_DB_NAME: cms_package_test
+      PACKAGE_LAUNCHER_DB_NAME: cms_launcher_test
       PACKAGE_DB_USER: root
       PACKAGE_DB_PASSWORD: package-test-only
     steps:
@@ -58,10 +61,17 @@ jobs:
         run: python3 bin/build-web-release.py build/dendrila-cms-web-install.zip
       - name: Test real extracted package without Composer or CLI initialization
         run: python3 tests/web-release-smoke.py build/dendrila-cms-web-install.zip
+      - name: Build and verify the browser installer on a fixed public root
+        run: |
+          python3 bin/build-web-launcher.py build/dendrila-cms-web-install.zip build/preparer-dendrila.html
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1", getenv("PACKAGE_DB_USER"), getenv("PACKAGE_DB_PASSWORD")); $pdo->exec("CREATE DATABASE cms_launcher_test CHARACTER SET utf8mb4");'
+          python3 tests/web-launcher-smoke.py build/preparer-dendrila.html
       - name: Upload tested hosting package
         uses: actions/upload-artifact@v4
         with:
           name: dendrila-cms-web-install
-          path: build/dendrila-cms-web-install.zip
+          path: |
+            build/dendrila-cms-web-install.zip
+            build/preparer-dendrila.html
           if-no-files-found: error
           retention-days: 14

@@ -10,7 +10,18 @@ Cette version réunit le noyau, l’administration native, les médias et le for
 - Racine web strictement dirigée vers `public/`. `config/`, `storage/`, `vendor/` et le code serveur doivent rester hors de la racine publique.
 - Le processus PHP doit pouvoir écrire dans `config/` et `storage/`, ainsi que dans son répertoire de sessions. Ces dossiers ne doivent pas être accessibles aux autres utilisateurs du serveur.
 
-## Installation sans SSH ni Composer sur l'hébergement
+## Installation depuis le navigateur avec une racine publique imposée
+
+1. Téléchargez `preparer-dendrila.html` dans l’artefact **dendrila-cms-web-install** du workflow **Build installable Dendrila ZIP** et ouvrez-le sur votre appareil. La page prépare un fichier `installer.php` et un code unique. Gardez ce code pour démarrer dans les 48 heures.
+2. Déposez seulement `installer.php` à la racine publique d’un **domaine neuf** avec le gestionnaire de fichiers de l’hébergeur. Ouvrez `https://votre-domaine/installer.php` et saisissez le code.
+3. Choisissez parmi les six thèmes. « Sobre et élégant » est présélectionné, et la photothèque est cochée à l’étape Modules. Préparez une base MariaDB vide dans le panneau d’hébergement, puis saisissez ses accès.
+4. Créez le compte propriétaire, vérifiez son deuxième facteur et ouvrez le back-office. Le dossier privé, le routage public et la configuration sont créés par l’assistant. Une fois l’installation terminée, les deux adresses d’installation renvoient un statut 410.
+
+Ce parcours exige PHP 8.5, HTTPS et une racine publique sous `public_html` qui applique les règles Apache incluses. PHP doit pouvoir écrire à côté de `public_html`, y compris quand le domaine utilise un sous-dossier. Le lanceur s’arrête avant de copier les fichiers publics si le dossier privé ne peut pas être créé à cet endroit. La racine publique peut conserver `.well-known/` pour les certificats et un dossier `cgi-bin/` vide. Les autres fichiers déjà présents font refuser le démarrage. Pour reprendre après fermeture du navigateur, utilisez le code du même exemplaire. Gardez-le jusqu’à la fin de l’installation.
+
+Le parcours ci-dessous reste disponible quand l’hébergement permet de pointer le domaine vers le sous-dossier `public/` du ZIP.
+
+## Installation du ZIP sans SSH ni Composer sur l’hébergement
 
 Un paquet prêt à extraire est généré par le workflow GitHub Actions **Build installable Dendrila ZIP**. L'archive `dendrila-cms-web-install.zip` contient les classes PHP, les six thèmes avec leurs médias et l'autoloader Composer de **production**. Aucune connexion Composer ni accès SSH n'est requis pour l'installation sur l'hébergement.
 

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "dendrila-cms"
 DIRECTORIES = ("bin", "database", "design-styles", "public", "src", "vendor")
 ROOT_FILES = ("bootstrap.php", "composer.json", "composer.lock", "LICENSE.md", "examples/content-types/page.json")
-SKIPPED = {"__pycache__", ".git", ".github", ".DS_Store", "error_log", ".env", "local.php"}
+SKIPPED = {"__pycache__", ".git", ".github", ".DS_Store", "error_log", ".env", "local.php",
+           "web-launcher.php", "build-web-launcher.py"}
 
 
 def package_info() -> str:
