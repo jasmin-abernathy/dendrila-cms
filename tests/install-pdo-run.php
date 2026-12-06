@@ -154,13 +154,14 @@ $core->publishPage($actor,$blockPage,$version);
 $html=(new PublicSite($pdo))->render('/tous-les-blocs/');
 verifyInstall(str_contains($html,'dendrila-privacy-consent-config')&&str_contains($html,'data-dendrila-src='),'Every offered block persists and publishes with working consent markup');
 
-$readModel=new \Dendrila\Cms\Api\PdoSiteReadModel($pdo,$media);
+$readModel=new \Dendrila\Cms\Api\PdoSiteReadModel($pdo,$media,webAdminAvailable:true);
 $mobileConfig=$readModel->configuration($actor);
 $pageModules=array_values(array_filter($mobileConfig['modules'],
     static fn(array $module):bool=>($module['id']??'')==='pages'));
 verifyInstall(count($pageModules)===1 && ($pageModules[0]['kind']??'')==='records'
     && ($pageModules[0]['writable']??false)===true
-    && ($pageModules[0]['options']['require_version']??false)===true,
+    && ($pageModules[0]['options']['require_version']??false)===true
+    && ($pageModules[0]['options']['web_admin_path']??null)==='/admin/',
     'New Dendrila sites expose versioned, editable pages to MMW by default.');
 $viewerConfig=$readModel->configuration(new ActorContext('default','test-viewer'));
 $viewerPages=array_values(array_filter($viewerConfig['modules'],

@@ -49,7 +49,7 @@ try {
     $identity = IdentityRuntimeFactory::fromEnvironment($pdo);
     $kernel = new ApiKernel(
         $identity->authenticator,
-        new PdoSiteReadModel($pdo, $media),
+        new PdoSiteReadModel($pdo, $media, webAdminAvailable: getenv('DENDRILA_IDENTITY_PROVIDER') === 'native'),
         authentication: $identity->authentication,
         changes: new PdoSiteChangeService($pdo, media: $media),
         media: $media,
