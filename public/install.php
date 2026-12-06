@@ -6,9 +6,10 @@ use Dendrila\Cms\Installation\{Catalog,Installer,WebOwnerProof};
 use Dendrila\Cms\BackOffice\SessionCsrf;
 use Dendrila\Cms\Auth\Totp;
 $directory=dirname(__DIR__).'/config';
+$publicRoot=realpath(defined('DENDRILA_PUBLIC_ROOT')?DENDRILA_PUBLIC_ROOT:__DIR__);
 if(is_file($directory.'/local.php')||getenv('DENDRILA_SITE_ID')){http_response_code(410);exit('Installation terminée.');}
 App::session();
-if(realpath((string)($_SERVER['DOCUMENT_ROOT']??''))!==realpath(__DIR__)){
+if($publicRoot===false||realpath((string)($_SERVER['DOCUMENT_ROOT']??''))!==$publicRoot){
     http_response_code(503);
     exit(App::page('Racine du site incorrecte','<p>Pour protéger les données privées, le domaine doit pointer uniquement vers le sous-dossier <code>public/</code> de Dendrila. Corrigez ce réglage dans votre hébergement avant de commencer.</p>'));
 }
@@ -16,6 +17,10 @@ header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-sr
 $csrf=new SessionCsrf();$error='';$steps=['Accès','Thème','Modules','Base de données','Administrateur'];
 $state=$_SESSION['install']??['step'=>0];
 if(($state['authorized_until']??PHP_INT_MAX)<time())$state=['step'=>0];
+if (defined('DENDRILA_LAUNCHER_ID') && ($state['launcher_id']??null)!==DENDRILA_LAUNCHER_ID) {
+    header('Location: /installer.php', true, 303);
+    exit;
+}
 if(($state['step']??0)===0 && !isset($state['ownership_challenge'])){
     $state['ownership_challenge']=WebOwnerProof::createChallenge();
 }
@@ -28,7 +33,6 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 $method=$_POST['auth_method']??'token';
                 $expires=time()+3600;
                 if($method==='file'){
-                    $publicRoot=realpath(__DIR__);
                     $documentRoot=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
                     if($publicRoot===false || $documentRoot!==$publicRoot){
                         throw new DomainException('La racine publique doit pointer vers le dossier public/ du CMS.');

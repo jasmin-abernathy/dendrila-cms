@@ -1,6 +1,8 @@
 # Dendrila CMS
 
-**Installation depuis un hébergement sans terminal :** le workflow GitHub Actions **Build installable Dendrila ZIP** prépare une archive avec les dépendances PHP de production. Après extraction dans un dossier privé et configuration du domaine vers le sous-dossier `public/`, l'utilisateur ouvre `/preflight.php`, puis `/install.php`. Il prouve qu'il possède les fichiers grâce au gestionnaire de fichiers (sans SSH), sélectionne parmi six thèmes, choisit médiathèque/forum, relie une base MariaDB vide et crée son compte TOTP. La base et le DocumentRoot restent à préparer dans l'interface de l'hébergeur. Voir [le guide d’installation et d’utilisation](docs/INSTALLATION.md).
+**Installation dans le navigateur.** [Télécharger l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/runs/47688634048/artifacts/16004400408). L’archive contient `preparer-dendrila.html`. Ouvrez cette page pour générer un code unique et le seul fichier à déposer chez l’hébergeur, `installer.php`. L’assistant prépare le dossier privé, propose les six thèmes et ouvre le back-office après la création du compte propriétaire. Une base MariaDB vide et un domaine HTTPS sont nécessaires. [Guide d’installation et d’utilisation](docs/INSTALLATION.md)
+
+GitHub conserve ce fichier pendant 14 jours. Après expiration, ouvrez le dernier build réussi de l’installateur et téléchargez l’artefact `dendrila-cms-web-install`. [Builds de l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/workflows/web-install-release.yml)
 
 Noyau CMS modulaire, pilotable par **Mon Manager Web (MMW)** et réutilisable par plusieurs sites.
 

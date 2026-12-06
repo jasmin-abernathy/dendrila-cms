@@ -8,11 +8,12 @@ header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
 header('Content-Type: text/html; charset=utf-8');
 $root=realpath((string)($_SERVER['DOCUMENT_ROOT']??''));
+$publicRoot=realpath(defined('DENDRILA_PUBLIC_ROOT')?DENDRILA_PUBLIC_ROOT:__DIR__);
 $secure=(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off');
 $local=getenv('APP_ENV')==='local' && in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true);
 $items=[
   'PHP 8.5 ou supérieur'=>PHP_VERSION_ID>=80500,
-  'Racine du site pointant sur public/'=>$root!==false&&$root===realpath(__DIR__),
+  'Racine publique du site'=>$root!==false&&$root===$publicRoot,
   'HTTPS valide ou test local'=>$secure||$local,
   'Autoloader Composer inclus dans le paquet'=>is_file($base.'/vendor/autoload.php'),
   'Dossier config/ privé et accessible'=>is_dir($base.'/config')&&is_writable($base.'/config')&&!is_link($base.'/config'),
