@@ -1,6 +1,8 @@
 # Dendrila CMS
 
-**Installation dans le navigateur.** L’artefact **dendrila-cms-web-install** du workflow **Build installable Dendrila ZIP** contient `preparer-dendrila.html`. Ouvrez cette page pour générer un code unique et le seul fichier à déposer chez l’hébergeur, `installer.php`. L’assistant prépare le dossier privé, propose les six thèmes et ouvre le back-office après la création du compte propriétaire. Une base MariaDB vide et un domaine HTTPS sont nécessaires. [Guide d’installation et d’utilisation](docs/INSTALLATION.md)
+**Installation dans le navigateur.** [Télécharger l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/runs/47688634048/artifacts/16004400408). L’archive contient `preparer-dendrila.html`. Ouvrez cette page pour générer un code unique et le seul fichier à déposer chez l’hébergeur, `installer.php`. L’assistant prépare le dossier privé, propose les six thèmes et ouvre le back-office après la création du compte propriétaire. Une base MariaDB vide et un domaine HTTPS sont nécessaires. [Guide d’installation et d’utilisation](docs/INSTALLATION.md)
+
+GitHub conserve ce fichier pendant 14 jours. Après expiration, ouvrez le dernier build réussi de l’installateur et téléchargez l’artefact `dendrila-cms-web-install`. [Builds de l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/workflows/web-install-release.yml)
 
 Noyau CMS modulaire, pilotable par **Mon Manager Web (MMW)** et réutilisable par plusieurs sites.
 
