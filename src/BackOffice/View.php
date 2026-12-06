@@ -53,25 +53,25 @@ final readonly class View
             'tableau'=>'Vue d’ensemble',
             'textes'=>'Textes',
             'menu'=>'Menu public',
-            'medias'=>'Photos',
+            'medias'=>$this->config->mediaLabel,
             'utilisateurs'=>'Utilisateurs',
             'appli'=>'Appli',
         ];
         $title=$links[$section]??'Vue d’ensemble';
         ob_start(); ?>
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-admin-theme="<?= self::h($this->config->theme?->id ?? 'default') ?>">
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="robots" content="noindex,nofollow,noarchive">
- <meta name="theme-color" content="<?= self::h($this->config->primaryColor) ?>">
+ <meta name="theme-color" content="<?= self::h($this->config->themeColor()) ?>">
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-title" content="<?= self::h($this->config->siteName) ?>">
  <link rel="apple-touch-icon" href="<?= self::h($this->config->iconUrl) ?>">
  <link rel="manifest" href="<?= self::h($this->config->basePath) ?>?manifest=1">
- <link rel="stylesheet" href="<?= self::h($this->config->assetsPath) ?>/backoffice.css">
- <link rel="stylesheet" href="<?= self::h($this->config->basePath) ?>?theme=1">
+ <link rel="stylesheet" href="<?= self::h($this->config->assetsPath) ?>/backoffice.css?v=<?= Config::STYLESHEET_VERSION ?>">
+ <link rel="stylesheet" href="<?= self::h($this->config->themeUrl()) ?>">
  <link rel="stylesheet" href="/assets/install.css">
  <title><?= self::h($title) ?> — <?= self::h($this->config->siteName) ?></title>
 <link rel="stylesheet" href="/assets/accessibility.css?v=1"><script src="/assets/accessibility.js?v=1" defer></script>
@@ -80,7 +80,8 @@ final readonly class View
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="masthead">
  <div class="masthead-inner">
-  <div><span class="eyebrow">Dendrila · Administration</span><div class="site-name"><?= self::h($this->config->siteName) ?></div></div>
+  <div class="admin-brand"><span class="eyebrow">Administration</span><div class="site-name"><?= self::h($this->config->siteName) ?></div></div>
+  <div class="masthead-links">
   <a class="back-link" href="/">Voir le site</a>
   <?php if(getenv('DENDRILA_SITE_ID')===$actor->siteId): ?>
   <a href="/admin/accounts.php">Comptes</a>
@@ -88,6 +89,7 @@ final readonly class View
   <?php if(in_array('forum',explode(',',getenv('DENDRILA_ADDONS')?:''),true)): ?><a href="/forum/">Forum</a><?php endif ?>
   <form method="post" action="/admin/logout.php"><input type="hidden" name="csrf" value="<?=self::h($this->csrf)?>"><button class="button secondary">Déconnexion</button></form>
   <?php endif ?>
+  </div>
  </div>
 </header>
 <div class="workspace">
@@ -101,7 +103,7 @@ final readonly class View
   <?php endforeach ?>
  </nav>
  <main id="main" class="admin-main">
- <?php if(($query['saved']??null)==='1'): ?><p role="status" class="notice">Modifications enregistrées.</p><?php endif ?>
+ <?php if(($query['saved']??null)==='1'): ?><p role="status" class="notice"><?=$section==='medias'?'Photographie ajoutée.':'Modifications enregistrées.'?></p><?php endif ?>
  <?php if($section==='tableau'): ?>
   <?= $this->dashboard($actor,$pages,$menus) ?>
  <?php elseif($section==='textes'): ?>
@@ -128,8 +130,7 @@ final readonly class View
     private function dashboard(ActorContext $actor,array $pages,array $menus): string
     {
         ob_start(); ?>
-  <p class="eyebrow">Bienvenue</p><h1>Gestion du site</h1>
-  <p class="intro">Retrouvez les outils de publication, sans réglages techniques inutiles.</p>
+  <h1>Vue d’ensemble</h1>
   <div class="metric-grid">
    <div class="metric"><span>Pages accessibles</span><strong><?=count($pages)?></strong></div>
    <div class="metric"><span>Menus</span><strong><?=count($menus)?></strong></div>
@@ -139,7 +140,7 @@ final readonly class View
    <div class="action-grid">
     <?php if($this->core->can($actor,'content.read')): ?><a class="action-tile" href="<?=$this->link('textes')?>"><strong>Textes</strong><span>Pages et contenus éditoriaux</span></a><?php endif ?>
     <?php if($this->core->can($actor,'navigation.read')): ?><a class="action-tile" href="<?=$this->link('menu')?>"><strong>Menu</strong><span>Ordre et visibilité</span></a><?php endif ?>
-    <?php if($this->media && $this->core->can($actor,'media.read')): ?><a class="action-tile" href="<?=$this->link('medias')?>"><strong>Photos</strong><span>Photothèque du site</span></a><?php endif ?>
+    <?php if($this->media && $this->core->can($actor,'media.read')): ?><a class="action-tile" href="<?=$this->link('medias')?>"><strong><?=self::h($this->config->mediaLabel)?></strong><span>Photothèque du site</span></a><?php endif ?>
     <?php if($this->core->can($actor,'users.manage')): ?><a class="action-tile" href="/admin/appearance.php"><strong>Apparence</strong><span>Thèmes, couleurs, polices et logo</span></a><?php endif ?>
     <a class="action-tile" href="<?=$this->link('appli')?>"><strong>Appli</strong><span>Android et iPhone</span></a>
    </div>
@@ -177,7 +178,7 @@ final readonly class View
     <small>Minuscules, chiffres et tirets uniquement. L’adresse ne doit pas être déjà utilisée.</small>
    </div>
    <button class="button" type="submit">Créer le brouillon</button>
-   <p class="quiet">La page reste privée jusqu’à sa publication. La galerie sera remplie depuis la photothèque du site.</p>
+   <p class="quiet">Le brouillon s’ouvre après la création. Vous pourrez y intercaler les paragraphes et les photos avant de publier.</p>
   </form>
  </details>
  <?php endif ?>
@@ -240,10 +241,12 @@ final readonly class View
     {
         $can=($page['status']??'')!=='archived'&&($this->core->can($actor,'content.update')||($this->core->can($actor,'content.update_own')&&($page['created_by_id']??null)===$actor->actorId));
         $media=$this->media&&$this->core->can($actor,'media.read')?$this->media->list($actor):[];
+        $blocks=$page['values']['blocks']??[];
+        $blockNames=['text'=>'Paragraphe','rich_text'=>'Paragraphe','image'=>'Photo','gallery'=>'Galerie','cta'=>'Bouton','faq'=>'Questions et réponses','cards'=>'Cartes','key_values'=>'Informations','statistics'=>'Chiffres','embed_safe'=>'Contenu externe'];
         $hidden='<input type="hidden" name="csrf" value="'.self::h($this->csrf).'"><input type="hidden" name="page_id" value="'.self::h($page['content_id']).'"><input type="hidden" name="version" value="'.self::h($page['version']).'">';
         $html=(!$this->media?'<p class="notice">La médiathèque est désactivée sur ce site : les pages et blocs galerie ne sont pas disponibles.</p>':'').'<h2>Contenu de la page</h2><p>Enregistrez les blocs avant de les déplacer. La publication reste une action séparée.</p>';
-        foreach($page['values']['blocks']??[] as $i=>$block){
-            $type=$block['type'];$html.='<section class="block-editor"><h3>Bloc '.($i+1).' — '.self::h(['text'=>'Texte','rich_text'=>'Texte','image'=>'Photo','gallery'=>'Galerie','cta'=>'Bouton','faq'=>'Questions et réponses','cards'=>'Cartes','key_values'=>'Informations','statistics'=>'Chiffres','embed_safe'=>'Contenu externe'][$type]??$type).'</h3>';
+        foreach($blocks as $i=>$block){
+            $type=$block['type'];$html.='<section class="block-editor"><h3>Bloc '.($i+1).' — '.self::h($blockNames[$type]??$type).'</h3>';
             $html.='<form method="post" action="'.self::h($this->config->basePath).'">'.$hidden.'<input type="hidden" name="action" value="save_blocks"><fieldset'.(!$can?' disabled':'').'>';
             foreach(BlockEditor::FIELDS[$type]??[] as $key=>$label){
                 $name='blocks['.$i.']['.$key.']';$value=$block[$key]??'';
@@ -283,17 +286,25 @@ final readonly class View
             }
             if($can){$html.='<form method="post" action="'.self::h($this->config->basePath).'" class="block-actions">'.$hidden.'<input type="hidden" name="action" value="change_block"><input type="hidden" name="index" value="'.$i.'">';
                 if($i>0)$html.='<button class="button secondary" name="operation" value="up">Monter</button>';
-                if($i<count($page['values']['blocks'])-1)$html.='<button class="button secondary" name="operation" value="down">Descendre</button>';
+                if($i<count($blocks)-1)$html.='<button class="button secondary" name="operation" value="down">Descendre</button>';
                 if(isset(BlockEditor::ITEMS[$type]))$html.='<button class="button secondary" name="operation" value="add_item">Ajouter un élément</button>';
                 $html.='<button class="button secondary" name="operation" value="remove">Retirer le bloc du brouillon</button></form>';
             }
             $html.='</section>';
         }
         if($can){$html.='<form method="post" action="'.self::h($this->config->basePath).'">'.$hidden.'<input type="hidden" name="action" value="change_block"><input type="hidden" name="operation" value="add"><label>Ajouter un bloc<select name="type">';
-            foreach(['text'=>'Texte','rich_text'=>'Texte avec retours à la ligne','embed_safe'=>'Contenu externe avec consentement','cta'=>'Bouton','cards'=>'Cartes','faq'=>'Questions et réponses','key_values'=>'Informations','statistics'=>'Chiffres'] as $key=>$label)$html.='<option value="'.$key.'">'.$label.'</option>';
+            foreach(['text'=>'Paragraphe','rich_text'=>'Paragraphe avec retours à la ligne','embed_safe'=>'Contenu externe avec consentement','cta'=>'Bouton','cards'=>'Cartes','faq'=>'Questions et réponses','key_values'=>'Informations','statistics'=>'Chiffres'] as $key=>$label)$html.='<option value="'.$key.'">'.$label.'</option>';
             if($this->media)$html.='<option value="gallery">Galerie</option>';
             if($media!==[])$html.='<option value="image">Photo</option>';
             $html.='</select></label>';if($media!==[]){$html.='<label>Photo (pour un bloc photo)<select name="media_id">';foreach($media as $photo)$html.='<option value="'.self::h($photo['id']).'">'.self::h($photo['title']).'</option>';$html.='</select></label>';}
+            if ($blocks!==[]) {
+                $html.='<label>Placer le bloc<select name="position"><option value="">En fin de page</option><option value="0">En début de page</option>';
+                foreach (array_slice($blocks,0,-1) as $index=>$block) {
+                    $number=$index+1;
+                    $html.='<option value="'.$number.'">Après le bloc '.$number.' — '.self::h($blockNames[$block['type']]??$block['type']).'</option>';
+                }
+                $html.='</select></label>';
+            }
             $html.='<details><summary>Options du contenu externe</summary><label>Fournisseur<select name="initial[provider]"><option value="youtube-nocookie">YouTube sans cookies</option><option value="vimeo">Vimeo</option><option value="openstreetmap">OpenStreetMap</option></select></label><label>Adresse d’intégration HTTPS<input type="url" name="initial[url]" placeholder="https://www.youtube-nocookie.com/embed/…"></label><p>À renseigner pour ajouter un contenu externe ; le chargement attendra le consentement du visiteur.</p></details>';
             $html.='<button class="button secondary">Ajouter le bloc</button></form>';
         }
@@ -369,7 +380,7 @@ final readonly class View
 
     private function media(ActorContext $actor): string
     {
-        if(!$this->media || !$this->core->can($actor,'media.read'))return '<p class="notice">Photothèque non raccordée sur ce site.</p>';
+        if(!$this->media)return '<p class="notice">Photothèque non raccordée sur ce site.</p>';
         $rows=$this->media->list($actor);
         ob_start();?>
  <p class="eyebrow">Photothèque</p><h1>Gérer les photos</h1>

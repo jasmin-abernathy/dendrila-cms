@@ -36,7 +36,7 @@ final readonly class Kernel
             'Content-Security-Policy'=>"default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'",
         ];
         if ($method==='GET' && ($get['theme']??null)==='1') {
-            return new Result(200, ':root{--admin-accent:'.$this->config->primaryColor.'}', [
+            return new Result(200, $this->config->themeCss(), [
                 'Content-Type'=>'text/css; charset=utf-8',
                 'Cache-Control'=>'public, max-age=3600',
                 'X-Content-Type-Options'=>'nosniff',
@@ -73,6 +73,9 @@ final readonly class Kernel
             }
         }
         try {
+            if ($section==='medias' && $this->media && !$this->core->can($actor,'media.read')) {
+                throw new AccessDenied();
+            }
             $pageId=is_string($get['page']??null)?$get['page']:'';
             $menuId=is_string($get['menu']??null)?$get['menu']:'';
             $pages=$this->core->pages($actor);
@@ -155,11 +158,16 @@ final readonly class Kernel
                 if($index===false)throw new \InvalidArgumentException('Bloc invalide.');
                 $type=is_string($post['type']??null)?$post['type']:'text';$mediaId=is_string($post['media_id']??null)?$post['media_id']:'';
                 if($op==='add'&&$type==='gallery'&&!$this->media)throw new \InvalidArgumentException('La médiathèque est nécessaire pour ajouter une galerie.');
-                if($op==='add'&&$type==='image'&&(!$this->media||!in_array($mediaId,array_column($this->media->list($actor),'id'),true)))throw new \InvalidArgumentException('Choisissez une photo.');
+                if($op==='add'&&$type==='image'&&(!$this->media||!$this->core->can($actor,'media.read')||!in_array($mediaId,array_column($this->media->list($actor),'id'),true)))throw new \InvalidArgumentException('Choisissez une photo.');
                 $itemIndex=filter_var($post['item_index']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
                 if($itemIndex===false)throw new \InvalidArgumentException('Élément invalide.');
                 $initial=$post['initial']??[];if(!is_array($initial))throw new \InvalidArgumentException('Options invalides.');
-                $this->core->changeBlock($actor,$id,$version,$op,$index,$type,$mediaId,$itemIndex,$initial);
+                $position=null;
+                if ($op==='add' && ($post['position']??'')!=='') {
+                    $position=filter_var($post['position'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+                    if ($position===false) throw new \InvalidArgumentException('Position du bloc invalide.');
+                }
+                $this->core->changeBlock($actor,$id,$version,$op,$index,$type,$mediaId,$itemIndex,$initial,$position);
             }elseif($action==='transition_page') {
                 $this->core->transitionPage($actor,$id,$version,self::scalar($post,'target',20));
             }else $this->core->addPageToMenu($actor,$id,self::scalar($post,'menu_id',64),$version);
@@ -188,6 +196,10 @@ final readonly class Kernel
                 || !is_string($file['tmp_name']??null) || !is_uploaded_file($file['tmp_name'])
                 || (int)($file['size']??0)<1 || (int)$file['size']>6*1024*1024)
                 throw new \InvalidArgumentException('Fichier invalide.');
+            $image=@getimagesize($file['tmp_name']);
+            if ($image===false || !in_array($image[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true)) {
+                throw new \InvalidArgumentException('Format de photo invalide.');
+            }
             $this->media->upload($actor,$file,$title,$alt);
             return ['section'=>'medias','params'=>['saved'=>'1']];
         }
@@ -227,7 +239,7 @@ final readonly class Kernel
             'scope'=>$this->config->basePath,
             'display'=>'standalone',
             'background_color'=>'#f7f6f2',
-            'theme_color'=>$this->config->primaryColor,
+            'theme_color'=>$this->config->themeColor(),
             'icons'=>[['src'=>$this->config->iconUrl,'sizes'=>'any']],
         ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     }
