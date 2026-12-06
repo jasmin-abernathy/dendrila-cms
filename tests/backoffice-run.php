@@ -8,11 +8,14 @@ use Dendrila\Cms\BackOffice\CoreData;
 use Dendrila\Cms\BackOffice\IdentityProvider;
 use Dendrila\Cms\BackOffice\Kernel;
 use Dendrila\Cms\BackOffice\SessionCsrf;
+use Dendrila\Cms\BackOffice\Theme;
 use Dendrila\Cms\Authorization\ActorContext;
 use Dendrila\Cms\Authorization\AuthorizationService;
 use Dendrila\Cms\Content\ContentService;
 use Dendrila\Cms\Navigation\NavigationRepository;
 use Dendrila\Cms\Navigation\NavigationService;
+use Dendrila\Cms\Runtime\AppearanceSettings;
+use Dendrila\Cms\Runtime\Presentation;
 use Dendrila\Cms\Tests\Support\InMemoryCmsStore;
 
 function backofficeCheck(bool $condition,string $message): void
@@ -77,6 +80,31 @@ backofficeCheck($manifest->status===200 && $manifestData['scope']==='/administra
     $manifestData['display']==='standalone','The optional PWA is restricted to the admin scope.');
 $theme=$controller->handle('GET',['theme'=>'1']);
 backofficeCheck($theme->status===200 && str_contains($theme->body,'#336d4e'),'Brand theming must be server controlled.');
+$stylesheets = [];
+foreach (array_keys(AppearanceSettings::THEMES) as $style) {
+    $appearance = Theme::fromPresentation(Presentation::forTheme($style, []));
+    $themed = new Config(siteId:$site, siteName:'Démonstration & CMS', theme:$appearance);
+    $themedController = new Kernel($themed, $identity, $csrf, new CoreData($store, $navigation));
+    $html = $themedController->handle('GET', ['section'=>'textes', 'page'=>$id]);
+    $css = $themedController->handle('GET', ['theme'=>'1']);
+    backofficeCheck($html->status === 200 && str_contains($html->body, 'data-admin-theme="'.$style.'"') &&
+        str_contains($html->body, htmlspecialchars($themed->themeUrl(), ENT_QUOTES)) &&
+        str_contains($html->body, 'fields[title]'), 'Theme must apply to the existing editor.');
+    backofficeCheck($css->status === 200 && $css->body === $appearance->css(),
+        'The existing CSS route must serve the theme tokens.');
+    $stylesheets[] = $css->body;
+}
+backofficeCheck(count(array_unique($stylesheets)) === count(AppearanceSettings::THEMES),
+    'Installed design presets must produce distinct admin treatments.');
+$brandedTheme = new Config(siteId:$site, siteName:'Démonstration', theme:Theme::fromPresentation(
+    Presentation::forTheme('editorial', ['primary'=>'#fff28d','background'=>'#ffffff','text'=>'#ffffff'])
+));
+$plainEditorial = new Config(siteId:$site, siteName:'Démonstration', theme:Theme::fromPresentation(Presentation::forTheme('editorial', [])));
+backofficeCheck($brandedTheme->themeUrl() !== $plainEditorial->themeUrl() &&
+    str_contains($brandedTheme->themeCss(), '--admin-action: #fff28d;') &&
+    str_contains($brandedTheme->themeCss(), '--admin-on-action: #000000;') &&
+    !str_contains($brandedTheme->themeCss(), '--ink: #ffffff;'),
+    'Brand edits must invalidate the CSS URL and keep controls and text legible.');
 $page=$controller->handle('GET',['section'=>'textes','page'=>$id]);
 backofficeCheck($page->status===200 && str_contains($page->body,'Page d’accueil'),'Page selector must display page name.');
 backofficeCheck(!str_contains($page->body,'published · version'),'Technical badges must be hidden.');
@@ -193,6 +221,24 @@ backofficeCheck($mediaPage->status===200
     && str_contains($mediaPage->body,'Photo &amp; rénovation')
     && !str_contains($mediaPage->body,'Adresse de l’image'),
     'Optional photo port displays a usable library without technical URLs.');
+$identity->actor=new ActorContext($site,'visitor');
+backofficeCheck($extended->handle('GET',['section'=>'medias'])->status===403,
+    'Direct access must refuse users without the library permission.');
+$store->permissions[$site]['media-reader']=['media.read'];
+$identity->actor=new ActorContext($site,'media-reader');
+$readerMedia=$extended->handle('GET',['section'=>'medias']);
+backofficeCheck($readerMedia->status===200 && str_contains($readerMedia->body,'Photo &amp; rénovation')
+    && !str_contains($readerMedia->body,'upload_media'),
+    'A media reader can view the library without the upload form.');
+backofficeCheck($extended->handle('POST',[],['action'=>'upload_media','csrf'=>$csrfToken])->status===403,
+    'A media reader cannot trigger an upload directly.');
+$identity->actor=$owner;
+$albumConfig=new Config(siteId:$site,siteName:'Album de démonstration',mediaLabel:'Album photo');
+$albumController=new Kernel($albumConfig,$identity,$csrf,new CoreData($store,$navigation),$media);
+$albumDashboard=$albumController->handle('GET',['section'=>'tableau']);
+backofficeCheck(str_contains($albumDashboard->body,'Album photo</a>')
+    && str_contains($albumDashboard->body,'<strong>Album photo</strong>'),
+    'A themed host can retain its album label in both navigation and dashboard.');
 $cardsCore=new CoreData($store,$navigation);
 $cardsId=$cardsCore->createPage($owner,'free','Cartes','cartes-test');
 $cardsCore->changeBlock($owner,$cardsId,1,'add',0,'cards');
@@ -218,6 +264,31 @@ $badPhoto=$extended->handle('POST',[],[
 backofficeCheck($badPhoto->status===422 &&
     $contents->get($owner,$galleryId)['version']===2,
     'Unknown photos cannot be linked to a gallery.');
+$article=$extended->handle('POST',[],[
+    'action'=>'create_page','csrf'=>$csrfToken,'template'=>'presentation',
+    'title'=>'Déroulé du chantier','slug'=>'deroule-du-chantier',
+]);
+backofficeCheck($article->status===303,'A new presentation opens in the editor.');
+parse_str(parse_url($article->headers['Location'],PHP_URL_QUERY),$articleQuery);
+$articleId=$articleQuery['page'];
+$add=['action'=>'change_block','csrf'=>$csrfToken,'page_id'=>$articleId,'operation'=>'add'];
+$secondParagraph=$extended->handle('POST',[],$add+['version'=>'1','type'=>'text']);
+backofficeCheck($secondParagraph->status===303,'Paragraphs can be appended as before.');
+$articleEditor=$extended->handle('GET',['section'=>'textes','page'=>$articleId]);
+backofficeCheck(str_contains($articleEditor->body,'Après le bloc 1 — Paragraphe'),
+    'The editor offers to insert a photo after a specific paragraph.');
+$outsidePage=$extended->handle('POST',[],$add+['version'=>'2','type'=>'image','media_id'=>'photo-1','position'=>'15']);
+backofficeCheck($outsidePage->status===422,'Positions outside the current page are rejected.');
+$insertPhoto=$extended->handle('POST',[],$add+['version'=>'2','type'=>'image','media_id'=>'photo-1','position'=>'1']);
+$articlePage=$contents->get($owner,$articleId);
+backofficeCheck($insertPhoto->status===303 && $articlePage['status']==='draft'
+    && array_column($articlePage['values']['blocks'],'type')===['text','image','text']
+    && $articlePage['values']['blocks'][1]['media_id']==='photo-1',
+    'A photo can go between paragraphs in the draft without publishing the page.');
+$stalePlacement=$extended->handle('POST',[],$add+['version'=>'2','type'=>'text','position'=>'0']);
+backofficeCheck($stalePlacement->status===409
+    && $contents->get($owner,$articleId)['version']===$articlePage['version'],
+    'An insertion based on an older block order cannot change the draft.');
 $usersPage=$extended->handle('GET',['section'=>'utilisateurs']);
 backofficeCheck($usersPage->status===200 && str_contains($usersPage->body,'Envoyer l’invitation'),
     'Optional user port can display invitation flow.');

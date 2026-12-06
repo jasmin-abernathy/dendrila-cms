@@ -69,6 +69,20 @@ Le manifeste iPhone est servi à `<basePath>?manifest=1` et son style thématis�
 à `<basePath>?theme=1`. L'icône provient de `iconUrl`. Aucun service worker
 n'est installé et aucune page privée n'est mise en cache hors ligne.
 
+### Apparence du back-office
+
+Dans une installation Dendrila, l’espace commun reprend le thème choisi dans
+**Apparence**. Les six thèmes disposent de leur propre palette, de leur
+typographie et de leurs formes de panneaux. Les couleurs et polices
+personnalisées du site sont reprises quand les contrastes le permettent.
+Le back-office garde ses propres styles pour les outils d’édition.
+
+`Theme::fromPresentation()` transforme la présentation résolue par Dendrila en
+variables CSS contrôlées. L’entrée native `public/admin/index.php` la transmet
+à `BackOffice\Config`. Un site qui intègre le noyau peut fournir un thème de
+la même façon ou garder la couleur seule avec `primaryColor`. Le lien de la
+feuille générée est versionné suivant ses valeurs.
+
 ## Transition sûre des sites existants
 
 **BMH :** garder `bmh-admin`, sa base SQLite, ses comptes TOTP, ses secrets
@@ -113,3 +127,13 @@ permet de sélectionner ses photos existantes et enregistre leurs identifiants
 dans le bloc `gallery`. Sans port média, aucune association fictive n'est
 proposée : la page reste en brouillon jusqu'au raccordement du site.
 Le rendu public reste du ressort du front Dendrila déjà installé.
+
+Après la création du brouillon, l’éditeur permet d’ajouter un paragraphe,
+une photo ou un autre bloc en choisissant sa position. La photo peut être
+insérée entre deux paragraphes, et les boutons de déplacement restent
+disponibles. Les changements portent sur le brouillon en cours.
+
+`Config::mediaLabel` permet au site de garder le libellé de son album
+dans la navigation et sur le tableau de bord. Le `MediaPort` contrôle les
+photos et la cible d’un ajout. Les droits `media.read` et `media.upload`
+séparent la consultation de l’ajout.
