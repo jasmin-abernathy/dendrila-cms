@@ -20,8 +20,11 @@ final readonly class PdoSiteReadModel implements SiteReadModel
     private ContentService $contentService;
     private PrivacyService $privacy;
 
-    public function __construct(private PDO $pdo, private ?\Dendrila\Cms\Media\MediaService $media = null)
-    {
+    public function __construct(
+        private PDO $pdo,
+        private ?\Dendrila\Cms\Media\MediaService $media = null,
+        private bool $webAdminAvailable = false,
+    ) {
         $this->store = new PdoCmsStore($pdo);
         $authorization = new AuthorizationService($this->store);
         $this->contentService = new ContentService($this->store, $authorization);
@@ -70,7 +73,7 @@ final readonly class PdoSiteReadModel implements SiteReadModel
             $canEdit=$this->store->actorHasPermission($actor->siteId,$actor->actorId,'content.update')
                 || $this->store->actorHasPermission($actor->siteId,$actor->actorId,'content.update_own');
             $canPublish=$this->store->actorHasPermission($actor->siteId,$actor->actorId,'content.publish');
-            $safeModules[] = self::safeModules([NativePagesModule::definition($canEdit,$canPublish)])[0];
+            $safeModules[] = self::safeModules([NativePagesModule::definition($canEdit,$canPublish,$this->webAdminAvailable)])[0];
         }
         $privacyState = $this->privacyState($actor);
         if ($privacyState !== null) {
@@ -309,8 +312,14 @@ final readonly class PdoSiteReadModel implements SiteReadModel
                 $options = array_intersect_key($module['options'], array_flip([
                     'upload_enabled', 'max_bytes', 'accepted_mime_types', 'allow_create', 'allow_update', 'allow_delete', 'allow_rotate',
                     'group_id', 'group_title', 'group_description', 'group_order', 'field_sections',
-                    'item_label', 'empty_message', 'require_version', 'save_label',
+                    'item_label', 'empty_message', 'require_version', 'save_label', 'web_admin_path',
                 ]));
+                if (array_key_exists('web_admin_path', $options)
+                    && ($module['kind'] !== 'records' || !is_string($options['web_admin_path'])
+                        || strlen($options['web_admin_path']) > 150
+                        || preg_match('~^/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+/?$~D', $options['web_admin_path']) !== 1)) {
+                    throw new RuntimeException('Stored MMW web administration path is invalid.');
+                }
                 foreach (['upload_enabled', 'allow_create', 'allow_update', 'allow_delete', 'allow_rotate', 'require_version'] as $key) {
                     if (isset($options[$key]) && !is_bool($options[$key])) {
                         throw new RuntimeException("Stored MMW module option '{$key}' is invalid.");

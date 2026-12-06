@@ -16,7 +16,7 @@ final class NativePagesModule
 {
     public const ID='pages';
 
-    public static function definition(bool $writable,bool $publish): array
+    public static function definition(bool $writable,bool $publish,bool $webAdminAvailable=false): array
     {
         return [
             'id'=>self::ID,
@@ -41,6 +41,7 @@ final class NativePagesModule
                 'group_title'=>'Contenus du site',
                 'group_order'=>20,
                 'item_label'=>'une page',
+                ...($webAdminAvailable?['web_admin_path'=>'/admin/']:[]),
             ],
             'actions'=>$publish?[[
                 'id'=>'publish',
