@@ -29,10 +29,10 @@ if ($path === '/.well-known/lepotager-site-manager.json') {
 try {
     $dsn = getenv('DB_DSN') ?: '';
     $username = getenv('DB_USERNAME') ?: '';
-    if ($dsn === '' || $username === '') {
+    if ($dsn === '' || (!str_starts_with($dsn,'sqlite:') && $username === '')) {
         throw new RuntimeException('API database configuration is missing.');
     }
-    $pdo = new PDO($dsn, $username, getenv('DB_PASSWORD') ?: '', [
+    $pdo = str_starts_with($dsn,'sqlite:') ? new \Dendrila\Cms\Storage\SqliteConnection($dsn) : new PDO($dsn, $username, getenv('DB_PASSWORD') ?: '', [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,

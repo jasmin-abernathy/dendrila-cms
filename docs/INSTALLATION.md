@@ -4,17 +4,17 @@ Cette version réunit le noyau, l’administration native, les médias et le for
 
 ## Hébergement
 
-- PHP 8.5 ou ultérieur et Composer 2 ; extensions PDO MySQL, mbstring, ctype, sodium, fileinfo et GD.
-- MariaDB 11.4 recommandée et une base **vide**, dédiée à ce site, en utf8mb4. Le compte SQL doit pouvoir créer les tables et modifier leurs données.
+- PHP 8.5 ou ultérieur et Composer 2 ; extensions PDO SQLite, mbstring, ctype, sodium, fileinfo et GD.
+- SQLite est créé automatiquement dans `storage/site.sqlite`. Les procédures MariaDB ci-dessous concernent uniquement les installations historiques et les tests de compatibilité.
 - HTTPS et une application d’authentification TOTP (6 chiffres, 30 secondes).
 - Racine web strictement dirigée vers `public/`. `config/`, `storage/`, `vendor/` et le code serveur doivent rester hors de la racine publique.
 - Le processus PHP doit pouvoir écrire dans `config/` et `storage/`, ainsi que dans son répertoire de sessions. Ces dossiers ne doivent pas être accessibles aux autres utilisateurs du serveur.
 
 ## Installation depuis le navigateur avec une racine publique imposée
 
-1. Téléchargez `preparer-dendrila.html` dans l’artefact **dendrila-cms-web-install** du workflow **Build installable Dendrila ZIP** et ouvrez-le sur votre appareil. La page prépare un fichier `installer.php` et un code unique. Gardez ce code pour démarrer dans les 48 heures.
+1. Téléchargez `preparer-dendrila.html` dans les [versions publiées](https://github.com/jasmin-abernathy/dendrila-cms/releases) et ouvrez-le sur votre appareil. La page prépare un fichier `installer.php` et un code unique. Gardez ce code pour démarrer dans les 48 heures.
 2. Déposez seulement `installer.php` à la racine publique d’un **domaine neuf** avec le gestionnaire de fichiers de l’hébergeur. Ouvrez `https://votre-domaine/installer.php` et saisissez le code.
-3. Choisissez parmi les six thèmes. « Sobre et élégant » est présélectionné, et la photothèque est cochée à l’étape Modules. Préparez une base MariaDB vide dans le panneau d’hébergement, puis saisissez ses accès.
+3. Choisissez parmi les six thèmes. « Sobre et élégant » est présélectionné, et la photothèque est cochée à l’étape Modules. Confirmez la création automatique de la base SQLite privée.
 4. Créez le compte propriétaire, vérifiez son deuxième facteur et ouvrez le back-office. Le dossier privé, le routage public et la configuration sont créés par l’assistant. Une fois l’installation terminée, les deux adresses d’installation renvoient un statut 410.
 
 Ce parcours exige PHP 8.5, HTTPS et une racine publique sous `public_html` qui applique les règles Apache incluses. PHP doit pouvoir écrire à côté de `public_html`, y compris quand le domaine utilise un sous-dossier. Le lanceur s’arrête avant de copier les fichiers publics si le dossier privé ne peut pas être créé à cet endroit. La racine publique peut conserver `.well-known/` pour les certificats et un dossier `cgi-bin/` vide. Les autres fichiers déjà présents font refuser le démarrage. Pour reprendre après fermeture du navigateur, utilisez le code du même exemplaire. Gardez-le jusqu’à la fin de l’installation.
@@ -25,10 +25,10 @@ Le parcours ci-dessous reste disponible quand l’hébergement permet de pointer
 
 Un paquet prêt à extraire est généré par le workflow GitHub Actions **Build installable Dendrila ZIP**. L'archive `dendrila-cms-web-install.zip` contient les classes PHP, les six thèmes avec leurs médias et l'autoloader Composer de **production**. Aucune connexion Composer ni accès SSH n'est requis pour l'installation sur l'hébergement.
 
-1. Téléchargez l'artifact `dendrila-cms-web-install` du workflow GitHub, puis extrayez l'archive dans un **dossier privé** accessible depuis le gestionnaire de fichiers (par exemple `/home/compte/apps/dendrila-cms/`), sans remplacer de site existant.
+1. Téléchargez `dendrila-cms-web-install.zip` dans les [versions publiées](https://github.com/jasmin-abernathy/dendrila-cms/releases), puis extrayez l'archive dans un **dossier privé** accessible depuis le gestionnaire de fichiers (par exemple `/home/compte/apps/dendrila-cms/`), sans remplacer de site existant.
 2. Dans la gestion de domaines de l'hébergeur, configurez le **DocumentRoot du domaine** vers le sous-dossier `dendrila-cms/public/` uniquement. **Ne placez jamais** `config/`, `src/`, `vendor/` ou `storage/` dans la racine publique. Si l'hébergeur ne permet pas cette configuration, arrêtez ici : il faut une autre méthode de déploiement, pas un contournement de protection.
 3. Activez PHP 8.5+, HTTPS et les extensions requises. Ouvrez `https://votre-domaine/preflight.php` pour vérifier les prérequis et les permissions.
-4. Créez dans l'interface de l'hébergeur une base MariaDB **vide** et son compte SQL avec les droits nécessaires. L'assistant ne crée pas de base à votre place.
+4. Assurez-vous que `pdo_sqlite` est actif. L’assistant crée la base privée automatiquement.
 5. Ouvrez `https://votre-domaine/` : l'accueil redirige vers `/install.php`. À l'étape « Accès », un code de propriété aléatoire propre à votre session est affiché.
 6. Dans le gestionnaire de fichiers, créez `dendrila-cms/config/ownership-proof.txt` **hors de la racine publique**, avec le code exactement indiqué sur la page. Cliquez sur « Vérifier le fichier et continuer ». Dendrila lit puis supprime ce fichier. Le contrôle refuse une mauvaise valeur, un fichier trop volumineux, une preuve réutilisée ou un site déjà installé.
 7. Choisissez le thème et ses aperçus, les modules, saisissez les paramètres de la base et créez votre compte avec TOTP. La fin de l'installation verrouille le parcours, publie une page d'accueil et crée le menu.
@@ -108,7 +108,7 @@ Si le forum est activé, `/forum/` affiche les discussions publiées. Les membre
 
 ## Sauvegarder et mettre à jour
 
-Sauvegarder ensemble la base MariaDB, `storage/` et `config/local.php` dans un emplacement privé. La clé d’authentification du fichier de configuration est nécessaire pour lire les secrets TOTP chiffrés. Tester une restauration sur un hébergement séparé avant la première mise en production.
+Sauvegarder ensemble `storage/` (dont SQLite pour les installations neuves) et `config/local.php`, ainsi que le dump MariaDB pour les sites historiques dans un emplacement privé. La clé d’authentification du fichier de configuration est nécessaire pour lire les secrets TOTP chiffrés. Tester une restauration sur un hébergement séparé avant la première mise en production.
 
 Pour une mise à jour : sauvegarder, suspendre les écritures, déployer la version de code retenue, exécuter Composer, lancer `php bin/migrate.php`. Le script charge la configuration privée du site ; les variables du serveur restent prioritaires. Vérifier le site public, la connexion et la publication avant réouverture. Ne jamais relancer l’installation sur une base existante.
 
@@ -120,7 +120,7 @@ Les contrats MMW v1 restent disponibles. L’association d’un client MMW et le
 
 ## Périmètre de stockage de la V1
 
-Le choix retenu est un noyau MariaDB unique, même pour une vitrine : les transactions, les révisions publiées, les permissions et les révocations reposent sur ce stockage. Retirer seulement l’écran de connexion ne créerait pas un mode sans base fiable. Un stockage de fichiers ou SQLite demanderait un adaptateur, des migrations et les mêmes tests de concurrence et de restauration ; ce mode reste une évolution distincte, non disponible dans cette V1. L’installateur affiche donc toujours la base, avec les raisons correspondant aux modules cochés.
+Le choix retenu pour les installations web neuves est SQLite, même pour une vitrine : les transactions, les révisions publiées, les permissions et les révocations reposent sur ce stockage. Retirer seulement l’écran de connexion ne créerait pas un mode sans base fiable. Un stockage de fichiers ou SQLite demanderait un adaptateur, des migrations et les mêmes tests de concurrence et de restauration ; ce mode reste une évolution distincte, non disponible dans cette V1. L’installateur affiche donc toujours la base, avec les raisons correspondant aux modules cochés.
 
 Les galeries ne sont proposées que si la médiathèque est raccordée. Dans une collection (cartes, FAQ, informations, chiffres), enregistrer les champs avant d’ajouter, déplacer ou retirer un élément. Le maximum est de 50 éléments par collection. Les types texte et rich_text conservent les retours à la ligne mais échappent le HTML : il ne s’agit pas d’un éditeur HTML libre. Les contenus externes acceptent les adresses d’intégration HTTPS YouTube sans cookies, Vimeo et OpenStreetMap et restent bloqués avant consentement.
 

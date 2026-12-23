@@ -135,11 +135,7 @@ def run(preparer):
             status, modules = submit(resumed, base, "/install.php", {"theme": "quiet-elegant"})
             assert status == 200 and 'value="media" checked' in modules
             assert submit(resumed, base, "/install.php", {"addons[]": ["media"]})[0] == 200
-            status, account = submit(resumed, base, "/install.php", {
-                "host": "127.0.0.1", "port": os.environ.get("PACKAGE_DB_PORT", "3306"),
-                "name": os.environ["PACKAGE_LAUNCHER_DB_NAME"], "user": os.environ["PACKAGE_DB_USER"],
-                "password": os.environ["PACKAGE_DB_PASSWORD"],
-            })
+            status, account = submit(resumed, base, "/install.php", {})
             assert status == 200 and 'name="code"' in account
             secret = re.search(r'<code class="secret">([^<]+)', account)[1]
             credentials = {"email": "browser-setup@example.test", "password": secrets.token_urlsafe(24)}
@@ -148,6 +144,7 @@ def run(preparer):
             })
             assert status == 200 and "Votre site est prêt" in completed
             assert (private / "config/local.php").is_file()
+            assert (private / "storage/site.sqlite").is_file()
             assert request(resumed, base, "/installer.php")[0] == 410
             assert request(resumed, base, "/install.php")[0] == 410
             assert 'data-dendrila-theme="quiet-elegant"' in request(resumed, base, "/")[1]

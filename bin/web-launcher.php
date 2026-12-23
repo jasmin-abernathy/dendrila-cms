@@ -168,7 +168,7 @@ if ($root !== __DIR__ || dirname($root) === $root || basename(__FILE__) !== 'ins
 if (PHP_VERSION_ID < 80500 || !function_exists('gzdecode')) {
     launcherPage('<p>Activez PHP 8.5 et la compression zlib dans le panneau de l’hébergement, puis rechargez cette page.</p>', 503);
 }
-$required = ['json', 'mbstring', 'pdo', 'pdo_mysql', 'gd', 'fileinfo', 'sodium', 'ctype'];
+$required = ['json', 'mbstring', 'pdo', 'pdo_sqlite', 'gd', 'fileinfo', 'sodium', 'ctype'];
 $missing = array_filter($required, static fn(string $extension): bool => !extension_loaded($extension));
 if ($missing !== []) {
     launcherPage('<p>Activez ces extensions PHP dans le panneau de l’hébergement : ' . implode(', ', $missing) . '.</p>', 503);

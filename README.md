@@ -1,6 +1,6 @@
 # Dendrila CMS
 
-**Installation dans le navigateur.** [Télécharger l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/runs/47688634048/artifacts/16004400408). L’archive contient `preparer-dendrila.html`. Ouvrez cette page pour générer un code unique et le seul fichier à déposer chez l’hébergeur, `installer.php`. L’assistant prépare le dossier privé, propose les six thèmes et ouvre le back-office après la création du compte propriétaire. Une base MariaDB vide et un domaine HTTPS sont nécessaires. [Guide d’installation et d’utilisation](docs/INSTALLATION.md)
+**Installation dans le navigateur.** [Télécharger l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/releases). Téléchargez `preparer-dendrila.html` dans les fichiers de la version publiée. Ouvrez cette page pour générer un code unique et le seul fichier à déposer chez l’hébergeur, `installer.php`. L’assistant prépare le dossier privé, propose les six thèmes et ouvre le back-office après la création du compte propriétaire. Une base MariaDB vide et un domaine HTTPS sont nécessaires. [Guide d’installation et d’utilisation](docs/INSTALLATION.md)
 
 GitHub conserve ce fichier pendant 14 jours. Après expiration, ouvrez le dernier build réussi de l’installateur et téléchargez l’artefact `dendrila-cms-web-install`. [Builds de l’installateur](https://github.com/jasmin-abernathy/dendrila-cms/actions/workflows/web-install-release.yml)
 
@@ -45,11 +45,11 @@ La composition visuelle est volontairement séparée du métier : `docs/DESIGN-S
 
 Le contrat P0 de départ, ses interfaces logiques et les limites de compatibilité MMW v1 sont décrits dans `docs/P0-CORE-CONTRACT.md`.
 
-Le socle de référence est PHP 8.5+ / PDO / MariaDB, documenté dans `docs/ARCHITECTURE.md`. L'implémentation cœur commence dans `src/`; elle ne remplace pas les échanges d'authentification du protocole MMW.
+Le socle de référence est PHP 8.5+ / PDO ; les nouvelles installations web utilisent SQLite. Le mode historique MariaDB est conservé pour les sites existants. Le socle est documenté dans `docs/ARCHITECTURE.md`. L'implémentation cœur commence dans `src/`; elle ne remplace pas les échanges d'authentification du protocole MMW.
 
 ## Prototype local du CMS Core et première API
 
-Prérequis : PHP 8.5+ avec `pdo_mysql` et `mbstring`, Composer et une base MariaDB dédiée.
+Parcours historique en ligne de commande : PHP 8.5+ avec `pdo_mysql` et `mbstring`, Composer et une base MariaDB dédiée. Pour une installation web neuve : `pdo_sqlite`, sans serveur SQL.
 
 ```sh
 composer install

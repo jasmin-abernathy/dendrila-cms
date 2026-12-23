@@ -24,8 +24,8 @@ final class Catalog
         return array_values(array_unique($ids));
     }
     public static function requirements(array $ids):array {
-        $ids=self::selection($ids);$extensions=['pdo_mysql','mbstring','sodium'];
-        $reasons=['Le noyau conserve les pages, comptes et révisions dans MariaDB.'];
+        $ids=self::selection($ids);$extensions=['pdo_sqlite','mbstring','sodium'];
+        $reasons=['Le noyau conserve les pages, comptes et révisions dans SQLite.'];
         foreach($ids as $id){$extensions=array_merge($extensions,self::addons()[$id]['requires']);if(self::addons()[$id]['database'])$reasons[]=self::addons()[$id]['label'].' utilise cette même base.';}
         return ['database'=>true,'database_reasons'=>$reasons,'extensions'=>array_values(array_unique($extensions))];
     }

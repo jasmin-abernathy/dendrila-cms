@@ -32,8 +32,7 @@ def package_info() -> str:
    Si cette opération est impossible, ne lancez pas l'installation.
 3. Activez PHP 8.5 minimum, HTTPS, et les extensions PHP requises.
    Ouvrez https://VOTRE-DOMAINE/preflight.php pour le contrôle.
-4. Créez une base MariaDB VIDE et un utilisateur autorisé dans le panneau
-   de votre hébergeur. Notez hôte, port, nom, identifiant et mot de passe.
+4. Activez pdo_sqlite : la base privée sera créée automatiquement.
 5. Ouvrez https://VOTRE-DOMAINE/. La page redirige vers /install.php.
 6. Dans l'écran « Accès », recopiez le code affiché dans le fichier privé
    config/ownership-proof.txt, à côté de public/ (PAS dans public/).
@@ -44,7 +43,7 @@ def package_info() -> str:
 
 Sans Composer, SSH ou terminal côté hébergement. Le paquet comprend l'autoloader
 de production. Les mises à jour exigent une sauvegarde des fichiers privés et de
-MariaDB, puis une migration et une vérification distinctes.
+SQLite, puis une migration et une vérification distinctes.
 
 NE PAS UTILISER ce paquet pour écraser un site existant : installation neuve seulement.
 Informations détaillées : docs/INSTALLATION.md dans le dépôt GitHub.
