@@ -11,6 +11,8 @@ use Dendrila\Cms\Api\AuthenticationStartResult;
 use Dendrila\Cms\Api\DeviceAuthenticator;
 use Dendrila\Cms\Api\DeviceTokenIssuer;
 use Dendrila\Cms\Api\IdentityProvider;
+use Dendrila\Cms\Api\NativePagesModule;
+use Dendrila\Cms\Api\PdoSiteReadModel;
 use Dendrila\Cms\Api\SiteReadModel;
 use Dendrila\Cms\Api\SiteChangeHandler;
 use Dendrila\Cms\Api\SnapshotProjector;
@@ -29,6 +31,20 @@ function httpCheck(bool $condition, string $message): void
         throw new RuntimeException($message);
     }
 }
+
+$nativePages = PdoSiteReadModel::safeModules([NativePagesModule::definition(true, true, true)])[0];
+httpCheck(($nativePages['options']['web_admin_path'] ?? null) === '/admin/'
+    && $nativePages['options']['require_version'], 'Native Pages points to the authenticated editor and still requires versions.');
+$legacyPages = PdoSiteReadModel::safeModules([NativePagesModule::definition(true, true)])[0];
+httpCheck(!isset($legacyPages['options']['web_admin_path']), 'An unconfigured host does not advertise an editor link.');
+$nativePages['options']['web_admin_path'] = 'https://other.example/admin/';
+try {
+    PdoSiteReadModel::safeModules([$nativePages]);
+    $foreignLinkRejected = false;
+} catch (RuntimeException) {
+    $foreignLinkRejected = true;
+}
+httpCheck($foreignLinkRejected, 'The mobile editor link may only name a path on the site itself.');
 
 final class TestDeviceAuthenticator implements DeviceAuthenticator
 {
