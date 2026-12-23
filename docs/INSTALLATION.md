@@ -110,24 +110,24 @@ Si le forum est activé, `/forum/` affiche les discussions publiées. Les membre
 
 Sauvegarder ensemble `storage/` (dont SQLite pour les installations neuves) et `config/local.php`, ainsi que le dump MariaDB pour les sites historiques dans un emplacement privé. La clé d’authentification du fichier de configuration est nécessaire pour lire les secrets TOTP chiffrés. Tester une restauration sur un hébergement séparé avant la première mise en production.
 
-Pour une mise à jour : sauvegarder, suspendre les écritures, déployer la version de code retenue, exécuter Composer, lancer `php bin/migrate.php`. Le script charge la configuration privée du site ; les variables du serveur restent prioritaires. Vérifier le site public, la connexion et la publication avant réouverture. Ne jamais relancer l’installation sur une base existante.
+Pour une mise à jour d’un site historique MariaDB : sauvegarder, suspendre les écritures, déployer la version de code retenue, exécuter Composer, lancer `php bin/migrate.php`. Le parcours de mise à jour SQLite devra être validé séparément ; ne pas relancer l’installateur. Le script charge la configuration privée du site ; les variables du serveur restent prioritaires. Vérifier le site public, la connexion et la publication avant réouverture. Ne jamais relancer l’installation sur une base existante.
 
 Les contrats MMW v1 restent disponibles. L’association d’un client MMW et le remplacement des adaptateurs de sites historiques nécessitent une validation dédiée ; les sessions web natives ne créent pas automatiquement un appareil MMW.
 
 ## Vérification
 
-`composer lint` et `composer test` exécutent les contrôles sans base. Les tests PDO exigent des bases de test dédiées ; ne jamais leur fournir une base de production. `tests/install-pdo-run.php` utilise `INSTALL_DB_NAME` et les accès DB. `tests/install-browser.cjs` attend une base vide `cms_browser_test`, PHP, Playwright et le serveur local sur le port 8080. Le workflow Native privacy core prépare ces conditions sous PHP 8.5 / MariaDB 11.4.
+`composer lint` et `composer test` exécutent les contrôles sans base. Les tests PDO exigent des bases de test dédiées ; ne jamais leur fournir une base de production. `tests/install-pdo-run.php` utilise `INSTALL_DB_NAME` et les accès DB. `tests/install-browser.cjs` crée une base SQLite privée et attend PHP, Playwright et le serveur local sur le port 8080. Le workflow Native privacy core prépare ces conditions sous PHP 8.5 / MariaDB 11.4.
 
 ## Périmètre de stockage de la V1
 
-Le choix retenu pour les installations web neuves est SQLite, même pour une vitrine : les transactions, les révisions publiées, les permissions et les révocations reposent sur ce stockage. Retirer seulement l’écran de connexion ne créerait pas un mode sans base fiable. Un stockage de fichiers ou SQLite demanderait un adaptateur, des migrations et les mêmes tests de concurrence et de restauration ; ce mode reste une évolution distincte, non disponible dans cette V1. L’installateur affiche donc toujours la base, avec les raisons correspondant aux modules cochés.
+Le choix retenu pour les installations web neuves est SQLite, même pour une vitrine : les transactions, les révisions publiées, les permissions et les révocations reposent sur ce stockage. Le CMS utilise un adaptateur et des migrations SQLite pour les installations initiales. L’installateur explique la base et la crée automatiquement hors de la racine publique. Les tests de restauration et de concurrence approfondis propres à SQLite restent à compléter.
 
 Les galeries ne sont proposées que si la médiathèque est raccordée. Dans une collection (cartes, FAQ, informations, chiffres), enregistrer les champs avant d’ajouter, déplacer ou retirer un élément. Le maximum est de 50 éléments par collection. Les types texte et rich_text conservent les retours à la ligne mais échappent le HTML : il ne s’agit pas d’un éditeur HTML libre. Les contenus externes acceptent les adresses d’intégration HTTPS YouTube sans cookies, Vimeo et OpenStreetMap et restent bloqués avant consentement.
 
 ## Restaurer sur un autre hébergement
 
 1. Sur une copie isolée, déployer la même version du code et installer ses dépendances.
-2. Créer une base dédiée vide, puis y importer le dump SQL complet avec le client MariaDB.
+2. Pour un site SQLite, restaurer le fichier privé `storage/site.sqlite` sauvegardé lorsque les écritures sont suspendues. Pour un site historique MariaDB, créer une base dédiée vide et importer le dump SQL complet.
 3. Restaurer ensemble `config/local.php` et `storage/`, hors du répertoire public. Restreindre `local.php` à son propriétaire (0600).
 4. Adapter DB_DSN, DB_USERNAME, DB_PASSWORD, APP_BASE_URL, MEDIA_PRIVATE_ROOT, MEDIA_PUBLIC_ENDPOINT et FORUM_PRIVATE_ROOT aux nouveaux emplacements ; conserver DENDRILA_AUTH_KEY. Si des variables serveur existent, les adapter également.
 5. Vérifier accueil, pages publiées, invisibilité des brouillons, images, TOTP et comptes désactivés avant toute bascule. Ne pas lancer l’assistant d’installation sur cette restauration.
