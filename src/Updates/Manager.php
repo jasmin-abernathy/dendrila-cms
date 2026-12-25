@@ -38,11 +38,11 @@ final class Manager
     }
     public function settings(): array {
         $s=$this->read($this->dir.'/settings.json');
-        return ['mode'=>in_array($s['mode']??null,['manual','patch','minor','stable'],true)?$s['mode']:'manual',
+        return ['mode'=>in_array($s['mode']??null,['manual','security','patch','minor','stable'],true)?$s['mode']:'manual',
             'channel'=>($s['channel']??(str_contains($this->installed(),'-')?'preview':'stable'))==='preview'?'preview':'stable'];
     }
     public function settingsSave(string $mode,string $channel): void {
-        if (!in_array($mode,['manual','patch','minor','stable'],true)||!in_array($channel,['stable','preview'],true)) throw new \InvalidArgumentException('Politique invalide.');
+        if (!in_array($mode,['manual','security','patch','minor','stable'],true)||!in_array($channel,['stable','preview'],true)) throw new \InvalidArgumentException('Politique invalide.');
         if ($mode!=='manual' && !$this->enabled()) throw new \RuntimeException('Cette installation ne permet pas les mises à jour automatiques.');
         $this->save('settings.json',['mode'=>$mode,'channel'=>$channel]);
     }
@@ -77,7 +77,7 @@ final class Manager
     public function automaticCheck(): bool {
         if (!$this->enabled() || $this->settings()['mode']==='manual') return false;
         $status=$this->status();
-        $release=Release::select($status['releases']??[],$this->installed(),'stable');
+        $release=Release::select($status['releases']??[],$this->installed(),'stable',$this->settings()['mode']);
         if (!$release || !Release::automatic($this->settings()['mode'],$this->installed(),$release)) return false;
         $history=$this->history();
         if (($history[0]['version']??null)===$release['version'] && strtotime($history[0]['date']??'')>time()-86400) return false;
@@ -87,7 +87,7 @@ final class Manager
     public function apply(string $expected,bool $automatic=false): void {
         if (!$this->enabled()) throw new \RuntimeException('Installation non compatible avec la mise à jour intégrée.');
         $status=$this->status(true);
-        $release=$automatic ? Release::select($status['releases']??[],$this->installed(),'stable') : $this->available($status);
+        $release=$automatic ? Release::select($status['releases']??[],$this->installed(),'stable',$this->settings()['mode']) : $this->available($status);
         if (!$release || $release['version']!==$expected) throw new \RuntimeException('La version disponible a changé. Vérifiez à nouveau.');
         if ($automatic && !Release::automatic($this->settings()['mode'],$this->installed(),$release)) return;
         $zip=tempnam($this->dir,'download-');

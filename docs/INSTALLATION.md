@@ -142,7 +142,7 @@ Le menu **Mises à jour** est réservé aux administrateurs. Il affiche la versi
 recherche les publications officielles GitHub une fois par jour et permet de choisir le
 canal stable ou de test. L’installation automatique est désactivée initialement.
 Les préversions restent toujours manuelles. Les modes automatiques couvrent les
-correctifs, les versions mineures ou toutes les versions stables. Un administrateur
+correctifs de sécurité identifiés explicitement par la ligne `Dendrila-Update-Type: security` dans les notes officielles, les correctifs, les versions mineures ou toutes les versions stables. Un administrateur
 peut lancer la recherche et l'installation à tout moment. Aucune adresse de site,
 identité, clé ni information de contenu n'est transmise à GitHub.
 
@@ -171,3 +171,5 @@ de distribution initial. Une mise à niveau administrée et vérifiée est indis
 avant de pouvoir activer le centre de mises à jour. Ne pas réinstaller, ni extraire
 un paquet de force sur un site en production. Les sites historiques MariaDB restent
 hors du périmètre de ce mécanisme.
+
+Le fichier `VERSION` pilote les publications automatiques après fusion ; une version déjà publiée n’est jamais remplacée.

@@ -12,7 +12,7 @@ final class Release
     }
 
     /** Only an official, published release with an API-supplied digest is eligible. */
-    public static function select(array $releases, string $installed, string $channel): ?array {
+    public static function select(array $releases, string $installed, string $channel, ?string $automaticMode=null): ?array {
         $best = null;
         foreach ($releases as $release) {
             if (!is_array($release) || ($release['draft'] ?? true) !== false) continue;
@@ -29,10 +29,11 @@ final class Release
                 if (($asset['browser_download_url'] ?? '') !== $url || !is_string($digest)
                     || !preg_match('/^sha256:[a-f0-9]{64}$/D', $digest)
                     || !is_int($size) || $size < 1 || $size > self::LIMIT) continue;
-                if ($best === null || version_compare($version, $best['version'], '>')) {
-                    $best = ['version'=>$version,'tag'=>$tag,'url'=>$url,'digest'=>substr($digest,7),'size'=>$size,
-                        'prerelease'=>(bool)($release['prerelease'] ?? true)];
-                }
+                $candidate=['version'=>$version,'tag'=>$tag,'url'=>$url,'digest'=>substr($digest,7),'size'=>$size,
+                    'prerelease'=>(bool)($release['prerelease'] ?? true),
+                    'security'=>preg_match('/^Dendrila-Update-Type: security\s*$/m',(string)($release['body']??''))===1];
+                if ($automaticMode!==null && !self::automatic($automaticMode,$installed,$candidate)) continue;
+                if ($best === null || version_compare($version, $best['version'], '>')) $best=$candidate;
             }
         }
         return $best;
@@ -43,6 +44,7 @@ final class Release
         $a = explode('.', explode('-', $installed)[0]);
         $b = explode('.', $release['version']);
         return match ($mode) {
+            'security' => ($release['security']??false) === true && $a[0]===$b[0] && $a[1]===$b[1],
             'patch' => $a[0] === $b[0] && $a[1] === $b[1],
             'minor' => $a[0] === $b[0],
             'stable' => true,

@@ -89,7 +89,7 @@ def build(output: Path) -> int:
     if ROOT == output or output in files:
         raise SystemExit("Output must be outside the source manifest.")
     ref = os.environ.get("GITHUB_REF_NAME", "")
-    version = ref[5:] if ref.startswith("cms-v") else "0.1.0-alpha.2"
+    version = ref[5:] if ref.startswith("cms-v") else (ROOT / "VERSION").read_text().strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[0-9]+)?", version):
         raise SystemExit("Invalid CMS release version")
     manifest = {"version": version, "files": {

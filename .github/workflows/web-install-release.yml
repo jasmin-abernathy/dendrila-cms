@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['cms-v*']
+    branches: [main]
+    paths: ['VERSION']
   pull_request:
     paths:
       - 'bin/build-web-release.py'
@@ -14,6 +16,7 @@ on:
       - 'database/**'
       - 'design-styles/**'
       - 'composer.*'
+      - 'VERSION'
       - 'examples/content-types/page.json'
       - 'tests/**'
       - '.github/workflows/web-install-release.yml'
@@ -63,19 +66,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   publish:
-    if: startsWith(github.ref, 'refs/tags/cms-v')
+    if: startsWith(github.ref, 'refs/tags/cms-v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: package-and-test
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: dendrila-cms-web-install
           path: build
       - run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tag="cms-v$(tr -d '\r\n' < VERSION)"
+          fi
+          [[ "$tag" =~ ^cms-v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
           flags=()
-          [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" build/dendrila-cms-web-install.zip build/preparer-dendrila.html --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "Dendrila CMS $GITHUB_REF_NAME" --notes "Paquet SQLite testé ; gestion des mises à jour intégrée."
+          [[ "${tag#cms-v}" != *-* ]] || flags+=(--prerelease)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then flags+=(--verify-tag); else flags+=(--target "$GITHUB_SHA"); fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already published; refusing to replace assets."
+            exit 0
+          fi
+          gh release create "$tag" build/dendrila-cms-web-install.zip build/preparer-dendrila.html --repo "$GITHUB_REPOSITORY" "${flags[@]}" --title "Dendrila CMS $tag" --notes "Paquet SQLite testé ; gestion des mises à jour intégrée."
         env:
           GH_TOKEN: ${{ github.token }}

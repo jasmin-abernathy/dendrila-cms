@@ -169,7 +169,7 @@ final readonly class View
  <form method="post" action="<?=$action?>">
  <input type="hidden" name="csrf" value="<?=$csrf?>">
  <div class="field"><label for="update-mode">Installation automatique</label><select id="update-mode" name="mode">
- <?php foreach(['manual'=>'Manuelle uniquement','patch'=>'Correctifs stables','minor'=>'Versions mineures et correctifs stables','stable'=>'Toutes les versions stables'] as $value=>$label): ?>
+ <?php foreach(['manual'=>'Manuelle uniquement','security'=>'Correctifs de sécurité identifiés','patch'=>'Correctifs stables','minor'=>'Versions mineures et correctifs stables','stable'=>'Toutes les versions stables'] as $value=>$label): ?>
  <option value="<?=$value?>" <?=$settings['mode']===$value?'selected':''?> <?=$value!=='manual'&&!$enabled?'disabled':''?>><?=self::h($label)?></option>
  <?php endforeach ?></select><p>La vérification s’effectue lors des visites administrateur ; une tâche cron quotidienne (bin/update.php cron) permet aussi les mises à jour sans visite. Les préversions ne sont jamais installées automatiquement.</p></div>
  <div class="field"><label for="update-channel">Canal des notifications</label><select id="update-channel" name="channel"><option value="stable" <?=$settings['channel']==='stable'?'selected':''?>>Versions stables</option><option value="preview" <?=$settings['channel']==='preview'?'selected':''?>>Stables et préversions</option></select></div>
