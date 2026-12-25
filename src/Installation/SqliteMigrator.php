@@ -11,12 +11,12 @@ use RuntimeException;
 final readonly class SqliteMigrator
 {
     public function __construct(private SqliteConnection $pdo){}
-    public function run(): array
+    public function run(?string $migrationDirectory = null): array
     {
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (migration_id TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');
         $applied=$this->pdo->query('SELECT migration_id FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
         $done=[];
-        foreach(glob(dirname(__DIR__,2).'/database/migrations/*.sql')?:[] as $file) {
+        foreach(glob(($migrationDirectory??dirname(__DIR__,2).'/database/migrations').'/*.sql')?:[] as $file) {
             $id=basename($file);
             if(in_array($id,$applied,true))continue;
             $content=(string)file_get_contents($file);

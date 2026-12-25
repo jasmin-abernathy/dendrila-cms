@@ -36,13 +36,15 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mbstring, pdo_sqlite, gd, fileinfo, sodium, ctype
+          extensions: mbstring, pdo_sqlite, gd, fileinfo, sodium, ctype, zip
           tools: composer:v2
           coverage: none
       - name: Install production dependencies for distribution
         run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
       - name: Verify secure ownership proof
         run: php tests/web-owner-proof-run.php
+      - name: Verify update policies and rollback
+        run: php tests/update-run.php
       - name: Build release archive
         run: python3 bin/build-web-release.py build/dendrila-cms-web-install.zip
       - name: Test real extracted package without Composer or CLI initialization
@@ -71,6 +73,9 @@ jobs:
         with:
           name: dendrila-cms-web-install
           path: build
-      - run: gh release create "$GITHUB_REF_NAME" build/dendrila-cms-web-install.zip build/preparer-dendrila.html --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Dendrila CMS $GITHUB_REF_NAME" --notes "Paquet SQLite testé sur une installation neuve."
+      - run: |
+          flags=()
+          [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" build/dendrila-cms-web-install.zip build/preparer-dendrila.html --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "Dendrila CMS $GITHUB_REF_NAME" --notes "Paquet SQLite testé ; gestion des mises à jour intégrée."
         env:
           GH_TOKEN: ${{ github.token }}
