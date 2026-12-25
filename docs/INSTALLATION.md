@@ -135,3 +135,41 @@ Les galeries ne sont proposées que si la médiathèque est raccordée. Dans une
 La CI exécute un dump MariaDB et une archive des fichiers privés de test, les restaure dans une autre base et un autre répertoire, puis vérifie ces propriétés. Les archives privées de test ne sont pas publiées comme artifacts.
 
 Les six thèmes exécutables et leurs ressources locales sont inclus dans le dépôt : aucun second checkout n’est nécessaire sur l’hébergement. Les aperçus d’installation et les pages publiques utilisent le même thème. Voir `docs/DESIGN-STYLES.md` pour les correspondances, l’identité de marque et la mise à jour versionnée des thèmes.
+
+## Centre de mises à jour (paquets gérés à partir de la version 0.1.0-alpha.2)
+
+Le menu **Mises à jour** est réservé aux administrateurs. Il affiche la version du paquet,
+recherche les publications officielles GitHub une fois par jour et permet de choisir le
+canal stable ou de test. L’installation automatique est désactivée initialement.
+Les préversions restent toujours manuelles. Les modes automatiques couvrent les
+correctifs de sécurité identifiés explicitement par la ligne `Dendrila-Update-Type: security` dans les notes officielles, les correctifs, les versions mineures ou toutes les versions stables. Un administrateur
+peut lancer la recherche et l'installation à tout moment. Aucune adresse de site,
+identité, clé ni information de contenu n'est transmise à GitHub.
+
+La mise à jour nécessite PHP ZIP, SQLite privée standard, un paquet officiel contenant
+`release.json`, et les droits d'écriture sur les fichiers distribués. Les archives sont
+téléchargées uniquement depuis GitHub par HTTPS et vérifiées avec l'empreinte SHA-256
+du fichier publiée par l'API GitHub ; le manifeste contrôle aussi chaque fichier.
+Cette vérification repose sur la confiance envers le dépôt GitHub et TLS, pas sur une
+signature indépendante. Les fichiers personnalisés ou non gérés ne sont jamais
+écrasés silencieusement. La mise à jour ne remplace ni `config/local.php`, ni les
+médias, ni les paramètres privés. Une copie SQLite cohérente et les fichiers affectés
+sont sauvegardés dans `storage/updates/`. Une migration invalide déclenche la restauration.
+Les sauvegardes doivent être surveillées et archivées hors de l'hébergement.
+
+Le contrôle est lancé lors d'une visite administrateur. Pour assurer l'automatisation
+même sans visite, configurer dans le panneau d'hébergement une tâche quotidienne :
+`php /chemin/prive/dendrila-cms/bin/update.php cron`. Pour une installation avec le
+lanceur et une racine web séparée, ajouter le chemin absolu de la racine publique
+comme dernier argument. En cas d'interruption brutale, le verrou de maintenance
+bloque les requêtes ; depuis le gestionnaire SSH exécuter `php bin/update.php recover`
+(avec la racine publique si séparée) avant réouverture. Ne jamais supprimer le marqueur
+de maintenance à la main.
+
+**Installations antérieures et clones Git :** ils ne comportent pas le manifeste
+de distribution initial. Une mise à niveau administrée et vérifiée est indispensable
+avant de pouvoir activer le centre de mises à jour. Ne pas réinstaller, ni extraire
+un paquet de force sur un site en production. Les sites historiques MariaDB restent
+hors du périmètre de ce mécanisme.
+
+Le fichier `VERSION` pilote les publications automatiques après fusion ; une version déjà publiée n’est jamais remplacée.

@@ -18,7 +18,8 @@ try{
         error_log('Dendrila admin theme: '.$error::class);
     }
     $config = new Config(siteId:App::site(), siteName:getenv('DENDRILA_SITE_NAME')?:'Dendrila', theme:$theme);
-    $kernel=new Kernel($config,$identity,new SessionCsrf(),new CoreData($store,new NavigationService(new PdoNavigationRepository($pdo),$store,new AuthorizationService($store))),$media?new NativeMediaPort($media):null);
+    $updates=new \Dendrila\Cms\Updates\Manager(dirname(__DIR__,2),defined('DENDRILA_PUBLIC_ROOT')?DENDRILA_PUBLIC_ROOT:dirname(__DIR__));
+    $kernel=new Kernel($config,$identity,new SessionCsrf(),new CoreData($store,new NavigationService(new PdoNavigationRepository($pdo),$store,new AuthorizationService($store))),$media?new NativeMediaPort($media):null,updates:$updates);
     $result=$kernel->handle($_SERVER['REQUEST_METHOD'],$_GET,$_POST,$_FILES);
     http_response_code($result->status);foreach($result->headers as $k=>$v)header($k.': '.$v);echo $result->body;
 }catch(Throwable $e){error_log('Dendrila admin: '.$e::class.': '.$e->getMessage());http_response_code(503);echo App::page('Administration indisponible','<p>Vérifiez la configuration du site et les journaux serveur.</p>');}

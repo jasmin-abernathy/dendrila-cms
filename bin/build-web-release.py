@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import hashlib
+import json
+import re
 from pathlib import Path, PurePosixPath
 import stat
 import zipfile
@@ -85,7 +88,16 @@ def build(output: Path) -> int:
     output = output.resolve()
     if ROOT == output or output in files:
         raise SystemExit("Output must be outside the source manifest.")
+    ref = os.environ.get("GITHUB_REF_NAME", "")
+    version = ref[5:] if ref.startswith("cms-v") else (ROOT / "VERSION").read_text().strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[0-9]+)?", version):
+        raise SystemExit("Invalid CMS release version")
+    manifest = {"version": version, "files": {
+        path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in files
+    }}
     with zipfile.ZipFile(output, "w", allowZip64=True) as z:
+        write_bytes(z, f"{PACKAGE}/release.json", json.dumps(manifest, sort_keys=True).encode("utf-8"))
         for path in sorted(files, key=lambda p: str(p.relative_to(ROOT))):
             logical = PurePosixPath(PACKAGE) / PurePosixPath(path.relative_to(ROOT).as_posix())
             write_bytes(z, logical.as_posix(), path.read_bytes())

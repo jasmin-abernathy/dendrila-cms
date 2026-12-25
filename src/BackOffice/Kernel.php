@@ -21,6 +21,7 @@ final readonly class Kernel
         private CoreData $core,
         private ?MediaPort $media = null,
         private ?UsersPort $users = null,
+        private ?\Dendrila\Cms\Updates\Manager $updates = null,
     ) {}
 
     /** @param array<string,mixed> $get @param array<string,mixed> $post @param array<string,mixed> $files */
@@ -56,10 +57,31 @@ final readonly class Kernel
             return new Result(405,'Méthode non autorisée.',$headers+['Allow'=>'GET, POST']);
         }
         $section=is_string($get['section']??null)?$get['section']:'textes';
-        if (!in_array($section,['tableau','textes','menu','medias','utilisateurs','appli'],true)) $section='tableau';
+        if (!in_array($section,['tableau','textes','menu','medias','utilisateurs','appli','updates'],true)) $section='tableau';
+        if ($section==='updates' && (!$this->updates || !$this->core->can($actor,'users.manage'))) {
+            return new Result(403,'Action interdite.',$headers);
+        }
+        if ($method==='GET' && $this->updates && $this->core->can($actor,'users.manage')) {
+            try {
+                if ($this->updates->automaticCheck()) return new Result(303,'',$headers+['Location'=>$this->config->url('updates',['saved'=>'1'])]);
+            } catch (\Throwable $e) { error_log('Dendrila automatic update: '.$e->getMessage()); }
+        }
         if ($method==='POST') {
             if (!$this->csrf->verify(is_string($post['csrf']??null)?$post['csrf']:'')) {
                 return new Result(403,'Formulaire expiré. Rechargez la page.',$headers);
+            }
+            if ($section==='updates') {
+                try {
+                    $action=$post['action']??'';
+                    if ($action==='check_updates') $this->updates->status(true);
+                    elseif ($action==='save_update_policy') $this->updates->settingsSave(self::scalar($post,'mode',20),self::scalar($post,'channel',20));
+                    elseif ($action==='apply_update') $this->updates->apply(self::scalar($post,'version',40));
+                    else throw new \InvalidArgumentException('Action inconnue.');
+                    return new Result(303,'',$headers+['Location'=>$this->config->url('updates',['saved'=>'1'])]);
+                } catch (\Throwable $e) {
+                    error_log('Dendrila update: '.$e->getMessage());
+                    return new Result(422,View::error($this->config,'Mise à jour impossible. Consultez les journaux du serveur et réessayez.'),$headers+['Content-Type'=>'text/html; charset=utf-8']);
+                }
             }
             try {
                 $redirect=$this->write($actor,$post,$files);
@@ -92,7 +114,7 @@ final readonly class Kernel
                     if($menu['menu_id']===$menuId){$selectedMenu=$menu;break;}
                 }
             }
-            $view=new View($this->config,$this->csrf->token(),$this->core,$this->media,$this->users);
+            $view=new View($this->config,$this->csrf->token(),$this->core,$this->media,$this->users,$this->updates);
             return new Result(200,$view->render($actor,$section,$pages,$selectedPage,$menus,$selectedMenu,$get),$headers+['Content-Type'=>'text/html; charset=utf-8']);
         } catch (AccessDenied $e) {
             return new Result(403,View::error($this->config,'Vous ne disposez pas des droits nécessaires.'),$headers+['Content-Type'=>'text/html; charset=utf-8']);

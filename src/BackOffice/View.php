@@ -14,6 +14,7 @@ final readonly class View
         private CoreData $core,
         private ?MediaPort $media = null,
         private ?UsersPort $users = null,
+        private ?\Dendrila\Cms\Updates\Manager $updates = null,
     ) {}
 
     private static function h(mixed $value): string
@@ -56,7 +57,14 @@ final readonly class View
             'medias'=>$this->config->mediaLabel,
             'utilisateurs'=>'Utilisateurs',
             'appli'=>'Appli',
+            'updates'=>'Mises à jour',
         ];
+        $canUpdate=$this->updates && $this->core->can($actor,'users.manage');
+        $updateStatus=[];$available=null;
+        if ($canUpdate) {
+            try { $updateStatus=$this->updates->status(); $available=$this->updates->available($updateStatus); }
+            catch (\Throwable $e) { $updateStatus=['error'=>'Vérification indisponible.']; }
+        }
         $title=$links[$section]??'Vue d’ensemble';
         ob_start(); ?>
 <!doctype html>
@@ -95,15 +103,17 @@ final readonly class View
 <div class="workspace">
  <nav class="admin-nav" aria-label="Administration du site">
   <?php foreach($links as $id=>$label): ?>
+   <?php if($id==='updates' && !$canUpdate)continue; ?>
    <?php if($id==='medias' && (!$this->media || !$this->core->can($actor,'media.read')))continue; ?>
    <?php if($id==='utilisateurs' && (!$this->users || !$this->core->can($actor,'users.read')))continue; ?>
    <?php if($id==='menu' && !$this->core->can($actor,'navigation.read'))continue; ?>
    <?php if($id==='textes' && !$this->core->can($actor,'content.read'))continue; ?>
-   <a href="<?= $this->link($id) ?>"<?= $id===$section?' aria-current="page"':'' ?>><?= self::h($label) ?></a>
+   <a href="<?= $this->link($id) ?>"<?= $id===$section?' aria-current="page"':'' ?>><?= self::h($label) ?><?= $id==='updates'&&$available?' (1)':'' ?></a>
   <?php endforeach ?>
  </nav>
  <main id="main" class="admin-main">
  <?php if(($query['saved']??null)==='1'): ?><p role="status" class="notice"><?=$section==='medias'?'Photographie ajoutée.':'Modifications enregistrées.'?></p><?php endif ?>
+ <?php if($available && $section!=='updates'): ?><p class="notice" role="status">Dendrila CMS <?=self::h($available['version'])?> est disponible. <a href="<?=$this->link('updates')?>">Voir la mise à jour</a></p><?php endif ?>
  <?php if($section==='tableau'): ?>
   <?= $this->dashboard($actor,$pages,$menus) ?>
  <?php elseif($section==='textes'): ?>
@@ -114,6 +124,8 @@ final readonly class View
   <?= $this->media($actor) ?>
  <?php elseif($section==='utilisateurs'): ?>
   <?= $this->members($actor) ?>
+ <?php elseif($section==='updates' && $canUpdate): ?>
+  <?= $this->updatePanel($updateStatus,$available) ?>
  <?php elseif($section==='appli'): ?>
   <?= $this->app() ?>
  <?php endif ?>
@@ -124,6 +136,51 @@ final readonly class View
 </html>
 <?php
         return (string)ob_get_clean();
+    }
+
+    private function updatePanel(array $status,?array $available): string
+    {
+        $manager=$this->updates;
+        $settings=$manager->settings();
+        $enabled=$manager->enabled();
+        $action=$this->link('updates');
+        $csrf=self::h($this->csrf);
+        ob_start(); ?>
+<h1>Mises à jour</h1>
+<div class="metric-grid">
+ <div class="metric"><span>Version installée</span><strong><?=self::h($manager->installed())?></strong></div>
+ <div class="metric"><span>Nouvelle version</span><strong><?=self::h($available['version']??'—')?></strong></div>
+ <div class="metric"><span>Dernière vérification</span><strong><?=isset($status['checked'])?self::h(date('d/m/Y H:i',$status['checked'])):'—'?></strong></div>
+</div>
+<section class="panel">
+ <h2>État du CMS</h2>
+ <?php if(isset($status['error'])): ?><p class="notice" role="status"><?=self::h($status['error'])?></p>
+ <?php elseif($available): ?><p>La version <strong><?=self::h($available['version'])?></strong> est prête à être téléchargée<?= $available['prerelease']?' (version de test)':'' ?>.</p>
+ <?php else: ?><p>Aucune nouvelle version compatible avec votre canal n’est disponible.</p><?php endif ?>
+ <?php if(!$enabled): ?><p class="notice">Installation non gérée ou extension PHP ZIP absente. La mise à jour initiale doit être effectuée manuellement avant d’activer ce service.</p><?php endif ?>
+ <form method="post" action="<?=$action?>"><input type="hidden" name="csrf" value="<?=$csrf?>"><button class="button secondary" name="action" value="check_updates">Rechercher maintenant</button></form>
+ <?php if($enabled&&$available): ?>
+ <form method="post" action="<?=$action?>"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="version" value="<?=self::h($available['version'])?>"><p>Une sauvegarde privée est créée avant installation. Le site sera brièvement en maintenance.</p><button class="button" name="action" value="apply_update">Mettre à jour maintenant</button></form>
+ <?php endif ?>
+ <p><a href="https://github.com/jasmin-abernathy/dendrila-cms/releases" rel="noopener noreferrer">Notes des versions officielles</a></p>
+</section>
+<section class="panel">
+ <h2>Politique de mise à jour</h2>
+ <form method="post" action="<?=$action?>">
+ <input type="hidden" name="csrf" value="<?=$csrf?>">
+ <div class="field"><label for="update-mode">Installation automatique</label><select id="update-mode" name="mode">
+ <?php foreach(['manual'=>'Manuelle uniquement','security'=>'Correctifs de sécurité identifiés','patch'=>'Correctifs stables','minor'=>'Versions mineures et correctifs stables','stable'=>'Toutes les versions stables'] as $value=>$label): ?>
+ <option value="<?=$value?>" <?=$settings['mode']===$value?'selected':''?> <?=$value!=='manual'&&!$enabled?'disabled':''?>><?=self::h($label)?></option>
+ <?php endforeach ?></select><p>La vérification s’effectue lors des visites administrateur ; une tâche cron quotidienne (bin/update.php cron) permet aussi les mises à jour sans visite. Les préversions ne sont jamais installées automatiquement.</p></div>
+ <div class="field"><label for="update-channel">Canal des notifications</label><select id="update-channel" name="channel"><option value="stable" <?=$settings['channel']==='stable'?'selected':''?>>Versions stables</option><option value="preview" <?=$settings['channel']==='preview'?'selected':''?>>Stables et préversions</option></select></div>
+ <button class="button" name="action" value="save_update_policy">Enregistrer</button>
+ </form>
+</section>
+<section class="panel"><h2>Historique</h2>
+ <?php $history=$manager->history(); if(!$history): ?><p>Aucune mise à jour effectuée depuis cette interface.</p><?php else: ?>
+ <ul><?php foreach($history as $item): ?><li><?=self::h($item['date'])?> — <?=self::h($item['version'])?> : <?=self::h($item['status'])?></li><?php endforeach ?></ul><?php endif ?>
+</section>
+<?php return (string)ob_get_clean();
     }
 
     /** @param list<array<string,mixed>> $pages @param list<array<string,mixed>> $menus */
